@@ -1,16 +1,5 @@
 pragma ComponentBehavior: Bound
 
-// One node of an OWL widget, drawn from the plain object Owl.js's
-// Instance.render() hands out: {kind, p: properties, h: handlers, a:
-// animations, c: children, draw: (w, h) => display list}.
-//
-// Children are a Repeater over a COUNT, not over the array, so a source that
-// updates a widget's text hands every delegate a new object and rebuilds
-// nothing; delegates are made and destroyed only when a list changes length.
-// A child whose kind changes in place (an `if` flipping a Text for a Row)
-// swaps its content Loader, not its slot.
-//
-// Children load OwlNode.qml by URL because a component may not contain itself.
 
 import QtQuick
 import QtQuick.Layouts
@@ -21,26 +10,19 @@ Item {
   id: root
 
   property var node: null
-  // The OwlWidget this node belongs to: dp, the theme, fonts, the frame clock.
-  property var widget: null
-  // Whether the node it's in hands it a hug: a Row's, or a hugging Column's (OwlLayout.hugFor).
-  property bool hugged: false
+    property var widget: null
+    property bool hugged: false
 
   readonly property var p: root.node && root.node.p ? root.node.p : ({})
   readonly property var anim: root.node && root.node.a ? root.node.a : ({})
   readonly property var handlers: root.node && root.node.h ? root.node.h : ({})
   readonly property string kind: root.node ? String(root.node.kind) : ""
   readonly property var children_: L.ordered(root.node)
-  // A lazy Column or Grid scrolls (owl 11); this runtime builds all of it, as the launcher does where it can't measure one.
-  readonly property bool scrolls: root.p.scroll === true || root.p.lazy === true
-  // Listed from its end, it sits at the bottom and starts there, as search results above a bar do.
-  readonly property bool fromEnd: root.p.lazy === true && root.p.reverse === true
+    readonly property bool scrolls: root.p.scroll === true || root.p.lazy === true
+    readonly property bool fromEnd: root.p.lazy === true && root.p.reverse === true
   readonly property real dp: root.widget ? root.widget.dp : 1
-  // owl 27: the widget runs right to left (OwlWidget.rtl): start is the right side, a Row's first child the
-  // rightmost, padding's first number the right side's. A Canvas, offset, a drag's x and a Slider stay as they are.
-  readonly property bool rtl: !!root.widget && root.widget.rtl === true
-  // x for something w wide at x from the start of a room that wide: from the left, or mirrored from the right.
-  function startX(x, w, room) { return root.rtl ? room - x - w : x }
+      readonly property bool rtl: !!root.widget && root.widget.rtl === true
+    function startX(x, w, room) { return root.rtl ? room - x - w : x }
   readonly property var pad: L.padding(root.p.padding)
   readonly property real fixedW: L.fixedWidth(root.p)
   readonly property real fixedH: L.fixedHeight(root.p)
@@ -58,9 +40,7 @@ Item {
   transform: Translate {
     x: Array.isArray(root.p.offset) ? L.num(root.p.offset[0], 0) * root.dp : 0
     y: Array.isArray(root.p.offset) ? L.num(root.p.offset[1], 0) * root.dp : 0
-    // animate offset (owl 13): while the node's own onDrag has the finger the offset follows it as it is; let go,
-    // it eases to where onDragEnd puts it.
-    Behavior on x {
+            Behavior on x {
       enabled: !!root.anim.offset && !dragger.active
       NumberAnimation { duration: root.ms(root.anim.offset); easing.type: root.easing(root.anim.offset) }
     }
@@ -73,8 +53,7 @@ Item {
   function ms(a) {
     if (!a) return 0
     if (a.type === "tween") return Math.max(0, L.num(a.duration, 0.3)) * 1000
-    // A spring settles in roughly 4 / (damping * sqrt(stiffness)) seconds.
-    return Math.min(1200, Math.max(120, 4000 / (Math.max(L.num(a.damping, 0.6), 0.05) * Math.sqrt(Math.max(L.num(a.stiffness, 300), 1)))))
+        return Math.min(1200, Math.max(120, 4000 / (Math.max(L.num(a.damping, 0.6), 0.05) * Math.sqrt(Math.max(L.num(a.stiffness, 300), 1)))))
   }
   function easing(a) {
     if (!a || a.type !== "tween") return Easing.OutBack
@@ -95,19 +74,15 @@ Item {
     NumberAnimation { duration: root.ms(root.anim.scale); easing.type: root.easing(root.anim.scale) }
   }
 
-  // ------------------------------------------------------------ decoration
 
   readonly property var background: root.p.background
-  // Since owl 10 a background can be a gradient, drawn behind the node; an animated one stays a color.
-  readonly property var backgroundGradient: root.background && root.background.gradient && root.node
+    readonly property var backgroundGradient: root.background && root.background.gradient && root.node
     && root.node.level >= 10 && !root.anim.background ? root.background.gradient : null
   readonly property string backgroundColor: typeof root.background === "string" ? root.background
     : root.background && root.background.gradient && !root.backgroundGradient ? (root.background.gradient.colors[0] || "transparent")
     : "transparent"
 
-  // frost (owl 10) blurs the launcher's wallpaper behind a node; this shell has none behind its
-  // widgets, so as where the launcher has no wallpaper, only the background shows.
-  Canvas {
+      Canvas {
     anchors.fill: parent
     visible: !!root.backgroundGradient
     readonly property var deps: [root.backgroundGradient, width, height, root.p.radius]
@@ -137,7 +112,6 @@ Item {
     }
   }
 
-  // ------------------------------------------------------------- content
 
   Loader {
     id: body
@@ -165,8 +139,7 @@ Item {
       case "Shader": return shaderC
       case "Terminal": return terminalC
       case "Slider": return sliderC
-      // A password stays on the single line: TextEdit has no way to mask what is typed.
-      case "Input": return root.p.password !== true && L.num(root.p.lines, 1) > 1 ? inputLinesC : inputC
+            case "Input": return root.p.password !== true && L.num(root.p.lines, 1) > 1 ? inputLinesC : inputC
       case "Browser": return browserC
       case "Popup": return popupC
       default: return null
@@ -174,22 +147,15 @@ Item {
     }
   }
 
-  // ------------------------------------------------------------- input
 
-  // Exclusive on press, so a tap lands on the innermost node that wants it
-  // and not on every tile around it. A drag past the threshold still goes to
-  // whatever drags -- a Flickable, the drawer gesture under Home.
-  // One handler for both, so a long press (owl 10) isn't also a tap.
-  TapHandler {
+          TapHandler {
     enabled: !!root.handlers.onTap || !!root.handlers.onLongPress
     gesturePolicy: TapHandler.ReleaseWithinBounds
     onTapped: (point) => { if (root.handlers.onTap) root.handlers.onTap(point.position.x / root.dp, point.position.y / root.dp) }
     onLongPressed: if (root.handlers.onLongPress) root.handlers.onLongPress(point.position.x / root.dp, point.position.y / root.dp)
   }
 
-  // drag: horizontal or vertical (owl 13) takes moves along it alone, so a list it's in still scrolls the other
-  // way; onDragEnd gets how fast the finger was going as it let go, in dp a second.
-  DragHandler {
+      DragHandler {
     id: dragger
     enabled: !!root.handlers.onDrag
     target: null
@@ -214,10 +180,7 @@ Item {
     }
   }
 
-  // onTouch (owl 22): every finger down, as {id, x, y, startX, startY} in dp, on each change, and [] once they've
-  // all lifted. A mouse is one finger while its button is down. Under the node's own content, so what's inside it
-  // is still tapped.
-  MultiPointTouchArea {
+        MultiPointTouchArea {
     id: toucher
     anchors.fill: parent
     z: -1
@@ -225,8 +188,7 @@ Item {
     visible: enabled
     mouseEnabled: true
     maximumTouchPoints: 10
-    // The fingers that are down, by their id, in the order they came.
-    property var down: []
+        property var down: []
     function put(points) {
       for (var i = 0; i < points.length; i++) {
         var t = points[i]
@@ -247,13 +209,10 @@ Item {
     onUpdated: (touchPoints) => toucher.put(touchPoints)
     onReleased: (touchPoints) => toucher.lift(touchPoints)
     onCanceled: (touchPoints) => { toucher.down = []; toucher.send() }
-    // Gone while fingers were down: none are, any more.
-    onEnabledChanged: if (!enabled && toucher.down.length) toucher.down = []
+        onEnabledChanged: if (!enabled && toucher.down.length) toucher.down = []
   }
 
-  // onPress as the finger goes down, before it's a tap, and onRelease when it lifts or a scroll takes it (owl 12).
-  // With repeats: true onPress runs again while it stays down, after 400 ms and then every 50 ms.
-  PointHandler {
+      PointHandler {
     id: presser
     enabled: !!root.handlers.onPress || !!root.handlers.onRelease
     property int repeat: 0
@@ -282,17 +241,11 @@ Item {
     }
   }
 
-  // --------------------------------------------------------- containers
 
-  // One child slot in a Row, Column or Grid: either a filler that `justify`
-  // asked for, or the child itself, carrying the Layout values it gets from
-  // OwlLayout.place().
-  component Slot: Loader {
+        component Slot: Loader {
     id: slot
     required property int index
-    // The OwlNode the slot is in: an inline component cannot see this
-    // file's ids, so it is handed its owner.
-    required property Item owner
+            required property Item owner
     property string parentKind: ""
     property var entries: null
     readonly property var entry: slot.entries ? slot.entries[slot.index] : { child: slot.index }
@@ -309,10 +262,7 @@ Item {
     Layout.minimumWidth: slot.place.prefW >= 0 && !slot.place.fillW ? slot.place.prefW * slot.dp : 0
     Layout.minimumHeight: slot.place.prefH >= 0 && !slot.place.fillH ? slot.place.prefH * slot.dp : 0
     Layout.alignment: slot.owner ? slot.owner.alignmentFor(slot.parentKind) : Qt.AlignLeft | Qt.AlignTop
-    // From the node's own `visible:`, never from slot.item.visible: an item's
-    // visible is also false while an ancestor is hidden, so copying it would
-    // hide the slot for good the first time the board hid its grid.
-    visible: slot.filler || !slot.child || !slot.child.p
+                visible: slot.filler || !slot.child || !slot.child.p
       || slot.child.p.visible === undefined || slot.child.p.visible === null || slot.child.p.visible === true
 
     source: slot.child ? Qt.resolvedUrl("OwlNode.qml") : ""
@@ -322,9 +272,7 @@ Item {
     }
   }
 
-  // Where a Box puts a child along one axis, given the space it leaves:
-  // topStart, top, topEnd, start, center, end, bottomStart, bottom, bottomEnd.
-  function boxOffset(align, horizontal, room) {
+      function boxOffset(align, horizontal, room) {
     var a = String(align || "topStart")
     if (horizontal) {
       if (a === "end" || /End$/.test(a)) return room
@@ -346,14 +294,7 @@ Item {
   }
 
 
-  // Row and Column, laid out as Compose does it rather than by
-  // QtQuick.Layouts, whose stretch factors do not share space by weight:
-  // the unweighted children first, in order, each given what is left (a
-  // child that fills -- an unsized Text -- takes all of it); then the
-  // weighted ones share the rest by weight; then justify and align place
-  // them. Widths and heights are separate bindings, so a Text that wraps
-  // taller as it gets narrower does not feed back into its own width.
-  component Linear: Item {
+                component Linear: Item {
     id: lin
     required property Item owner
     property bool horizontal: false
@@ -365,8 +306,7 @@ Item {
     function hugOf(c) { return L.hugFor(c, lin.kindHere, lin.owner.node, lin.owner.hugged) }
     readonly property var places: lin.kids.map(function(c) { return L.place(c, lin.kindHere, lin.hugOf(c)) })
     readonly property var none: ({ fillW: false, fillH: false, prefW: -1, prefH: -1, stretchW: -1, stretchH: -1 })
-    // A list that changed length is read here before `places` catches up.
-    function placeOf(i) { return lin.places[i] || lin.none }
+        function placeOf(i) { return lin.places[i] || lin.none }
 
     function shown(i) {
       var c = lin.kids[i]
@@ -384,8 +324,7 @@ Item {
       return Math.max(lin.horizontal ? pl.stretchW : pl.stretchH, 0) / 100
     }
 
-    // Across the axis: a Row's heights or a Column's widths.
-    readonly property var cross: {
+        readonly property var cross: {
       void rep.count
       var room = lin.horizontal ? lin.height : lin.width
       var out = []
@@ -398,8 +337,7 @@ Item {
       return out
     }
 
-    // Along it, in measure order.
-    readonly property var main: {
+        readonly property var main: {
       void rep.count
       var room = (lin.horizontal ? lin.width : lin.height)
       var n = 0
@@ -423,8 +361,7 @@ Item {
       return out
     }
 
-    // Where each goes along the axis: justify, when nothing is weighted.
-    readonly property var offsets: {
+        readonly property var offsets: {
       var room = lin.horizontal ? lin.width : lin.height
       var n = 0, used = 0, weighted = false
       for (var i = 0; i < lin.kids.length; i++) {
@@ -565,8 +502,7 @@ Item {
     Linear { owner: root; horizontal: true }
   }
 
-  // A Row with scroll: true (owl 24) scrolls sideways: as wide as its nodes, or as its room when they're narrower.
-  Component {
+    Component {
     id: scrollRowC
     Flickable {
       id: rowFlick
@@ -577,8 +513,7 @@ Item {
       clip: true
       flickableDirection: Flickable.HorizontalFlick
       boundsBehavior: Flickable.StopAtBounds
-      // Right to left it starts scrolled to its start, the right end, until the user moves it.
-      property bool moved: false
+            property bool moved: false
       function toStart() { if (root.rtl && !rowFlick.moved) rowFlick.contentX = Math.max(0, rowFlick.contentWidth - rowFlick.width) }
       onMovementStarted: rowFlick.moved = true
       onContentWidthChanged: rowFlick.toStart()
@@ -643,9 +578,7 @@ Item {
           id: boxSlot
           required property int index
           readonly property var child: root.children_[boxSlot.index]
-          // A component used with weight: or padding: is wrapped in a Box
-          // that only carries those; what it wraps fills it.
-          readonly property var place: root.node && root.node.wrapper
+                              readonly property var place: root.node && root.node.wrapper
             ? { fillW: true, fillH: true } : L.place(boxSlot.child, "Box")
           readonly property string align: root.p.align || "topStart"
           width: boxSlot.place.fillW ? boxItem.width : Math.min(boxSlot.implicitWidth, boxItem.width)
@@ -662,7 +595,6 @@ Item {
     }
   }
 
-  // --------------------------------------------------------------- leaves
 
   readonly property var textStyle: L.style(root.p.style)
   function family(f) {
@@ -670,14 +602,12 @@ Item {
     return root.widget.fontFamily(f === undefined || f === null ? null : String(f))
   }
 
-  // A font weight, 100 to 900, from fontWeight or bold.
-  function weightOf(w, bold) {
+    function weightOf(w, bold) {
     if (typeof w === "number" && isFinite(w)) return Math.max(1, Math.min(1000, Math.round(w)))
     return bold === true ? Font.Bold : Font.Normal
   }
 
-  // spans (owl 10) as rich text: each piece styled on its own, the spaces at its ends kept.
-  function spansHtml(pieces) {
+    function spansHtml(pieces) {
     var out = ""
     for (var i = 0; i < pieces.length; i++) {
       var piece = pieces[i] || {}
@@ -697,11 +627,7 @@ Item {
 
   Component {
     id: textC
-    // Sized as the launcher's lines are: Android's system monospace spaces
-    // lines about 1.17 em apart against this font's 1.32, and a Qt Text keeps
-    // its font's own height on a single line whatever lineHeight says. So the
-    // box is lines x 1.17 em, and the glyphs sit centred in each line.
-    Item {
+                    Item {
       id: textBox
       readonly property real line: label.font.pixelSize * 1.17
       readonly property bool spanned: Array.isArray(root.p.spans)
@@ -710,8 +636,7 @@ Item {
       Text {
         id: label
         width: parent.width
-        // Centred in the lines it has; a box taller for minLines keeps the text at its top.
-        anchors.verticalCenter: parent.top
+                anchors.verticalCenter: parent.top
         anchors.verticalCenterOffset: Math.max(1, label.lineCount) * textBox.line / 2
         textFormat: textBox.spanned ? Text.RichText : Text.PlainText
         text: textBox.spanned ? root.spansHtml(root.p.spans)
@@ -744,8 +669,7 @@ Item {
       implicitHeight: label.implicitHeight + 12 * root.dp
       Rectangle {
         anchors.fill: parent
-        // The launcher's corners follow its style, and Omarchy's is square.
-        radius: L.num(root.p.radius, 0) * root.dp
+                radius: L.num(root.p.radius, 0) * root.dp
         color: "transparent"
         border.width: Math.max(1, root.dp)
         border.color: label.color
@@ -830,8 +754,7 @@ Item {
         var lo = L.num(root.p.min, 0)
         var hi = root.p.max
         if (typeof hi !== "number") {
-          // Auto-scaled lines get headroom so the peak is not glued to the top.
-          var peak = -Infinity
+                    var peak = -Infinity
           values.forEach(function(v) { if (typeof v === "number") peak = Math.max(peak, v) })
           hi = Math.max(lo + (peak - lo) * 1.15, lo + 1)
         }
@@ -870,20 +793,16 @@ Item {
     Item {
       id: imageBox
       readonly property Image img: picture.item
-      // An animated GIF or WebP plays while it shows, from owl 31; a file of an older level shows its first
-      // frame. Known by name, since AnimatedImage decodes on the thread that draws.
-      readonly property bool animated: !!root.node && root.node.level >= 31
+                  readonly property bool animated: !!root.node && root.node.level >= 31
         && /^data:image\/(gif|webp)[;,]|^(?!data:)[^?#]*\.(gif|webp)([?#]|$)/i.test(String(root.p.src || ""))
       implicitWidth: img && img.status === Image.Ready ? img.implicitWidth : 0
-      // Taller as it gets wider, at the picture's own aspect, so a full-width
-      // image in a Column is not squashed into its file's pixel height.
-      implicitHeight: img && img.status === Image.Ready && img.implicitWidth > 0
+                  implicitHeight: img && img.status === Image.Ready && img.implicitWidth > 0
         ? (width > 0 ? width : img.implicitWidth) * img.implicitHeight / img.implicitWidth : 0
       readonly property string source: root.widget ? root.widget.localUrl(root.p.src) : ""
+      readonly property bool vector: /^data:image\/svg\+xml[;,]|^(?!data:)[^?#]*\.svg([?#]|$)/i.test(String(root.p.src || ""))
       readonly property int fillMode: root.p.fit === "cover" ? Image.PreserveAspectCrop
         : root.p.fit === "fill" ? Image.Stretch : Image.PreserveAspectFit
-      // What a screen reader says for it (owl 11).
-      readonly property string label: root.p.label === undefined || root.p.label === null ? "" : String(root.p.label)
+            readonly property string label: root.p.label === undefined || root.p.label === null ? "" : String(root.p.label)
       Loader {
         id: picture
         anchors.fill: parent
@@ -893,6 +812,8 @@ Item {
         id: still
         Image {
           source: imageBox.source
+          sourceSize.width: imageBox.vector ? Math.max(1, Math.round(width)) : 0
+          sourceSize.height: imageBox.vector ? Math.max(1, Math.round(height)) : 0
           asynchronous: true
           smooth: true
           mipmap: true
@@ -906,8 +827,7 @@ Item {
         id: playing
         AnimatedImage {
           source: imageBox.source
-          // Not its own visible, which is false under a tint.
-          paused: !imageBox.visible || !(root.widget && root.widget.active)
+                    paused: !imageBox.visible || !(root.widget && root.widget.active)
           smooth: true
           mipmap: true
           fillMode: imageBox.fillMode
@@ -934,9 +854,7 @@ Item {
     }
   }
 
-  // AGSL does not run here: Qt wants its shaders compiled ahead of time, and
-  // the language allows for this -- older Android phones show `fallback` too.
-  Component {
+      Component {
     id: shaderC
     Rectangle {
       color: root.p.fallback || (root.widget ? root.widget.ink("surface") : "transparent")
@@ -1011,23 +929,20 @@ Item {
       implicitHeight: field.implicitHeight + 12 * root.dp
       radius: 6 * root.dp
       color: "transparent"
-      // underline: false (owl 10) leaves the line out, for a field in a frame of its own.
-      border.width: root.p.underline === false ? 0 : Math.max(1, root.dp)
+            border.width: root.p.underline === false ? 0 : Math.max(1, root.dp)
       border.color: root.widget ? root.widget.alpha(root.widget.ink("foreground"), field.activeFocus ? 0.5 : 0.2) : "grey"
       TextInput {
         id: field
         anchors.fill: parent
         anchors.margins: 6 * root.dp
         verticalAlignment: TextInput.AlignVCenter
-        // Right to left, what's typed and the placeholder start at the right.
-        LayoutMirroring.enabled: root.rtl
+                LayoutMirroring.enabled: root.rtl
         LayoutMirroring.childrenInherit: true
         color: root.p.color || (root.widget ? root.widget.ink("foreground") : "white")
         font.pixelSize: L.num(root.p.fontSize, 14) * root.dp
         font.family: root.family(root.p.font || "sans")
         clip: true
-        // password: true (owl 12): dots for what's typed, and no suggestions that would learn it.
-        echoMode: root.p.password === true ? TextInput.Password : TextInput.Normal
+                echoMode: root.p.password === true ? TextInput.Password : TextInput.Normal
         inputMethodHints: root.p.password === true ? Qt.ImhSensitiveData | Qt.ImhNoPredictiveText | Qt.ImhHiddenText : Qt.ImhNone
         text: root.p.text === undefined || root.p.text === null || root.p.text === "…" ? "" : String(root.p.text)
         onTextEdited: if (root.handlers.onChange) root.handlers.onChange(field.text)
@@ -1048,11 +963,7 @@ Item {
     }
   }
 
-  // Input with lines (owl 18): wraps what's typed and grows with it up to that
-  // many lines, then scrolls. Enter submits when it has onSubmit, as a
-  // keyboard's Enter does in the launcher; Shift+Enter, or Enter without
-  // onSubmit, starts a new line.
-  Component {
+          Component {
     id: inputLinesC
     Rectangle {
       id: box
@@ -1071,8 +982,7 @@ Item {
         contentWidth: width
         contentHeight: area.contentHeight
         boundsBehavior: Flickable.StopAtBounds
-        // Keeps the cursor in view as the text grows past the lines shown.
-        function follow(r) {
+                function follow(r) {
           if (r.y < contentY) contentY = r.y
           else if (r.y + r.height > contentY + height) contentY = r.y + r.height - height
         }
@@ -1088,8 +998,7 @@ Item {
           font.family: root.family(root.p.font || "sans")
           text: root.p.text === undefined || root.p.text === null || root.p.text === "…" ? "" : String(root.p.text)
           onCursorRectangleChanged: flick.follow(cursorRectangle)
-          // TextEdit has no textEdited: only while it has focus is a change typed rather than set from the widget.
-          onTextChanged: if (area.activeFocus && root.handlers.onChange) root.handlers.onChange(area.text)
+                    onTextChanged: if (area.activeFocus && root.handlers.onChange) root.handlers.onChange(area.text)
           Component.onCompleted: if (root.p.focus === true) forceActiveFocus()
           Keys.onPressed: function(event) {
             if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && !(event.modifiers & Qt.ShiftModifier) && root.handlers.onSubmit) {
@@ -1111,11 +1020,7 @@ Item {
     }
   }
 
-  // Browser (owl 18): a page from the web, which the launcher shows in a web
-  // view in the tile. This shell has no web view, so the tile names the page,
-  // and a click opens it in the desktop's browser. web(...) does nothing here,
-  // and onNavigate, onTitle and onProgress never run.
-  Component {
+          Component {
     id: browserC
     Rectangle {
       readonly property string url: root.p.url === undefined || root.p.url === null || root.p.url === "…" ? "" : String(root.p.url)
@@ -1146,20 +1051,14 @@ Item {
     }
   }
 
-  // Popup (owl 10): its children in a menu over everything else, at the start of
-  // the node that holds it, below it or above with position: above, on the other
-  // side when there's no room and never off the window. Framed like the launcher's
-  // menus unless it has a background or border. It takes no room where it's
-  // written; a press outside it or Escape runs onDismiss, which it must have.
-  Component {
+            Component {
     id: popupC
     Item {
       id: popup
       implicitWidth: 0
       implicitHeight: 0
       readonly property Item holder: root.parent ? root.parent.parent || root.parent : root
-      // The top of the window's items, where the menu goes over everything else.
-      readonly property Item windowItem: {
+            readonly property Item windowItem: {
         var it = root
         while (it && it.parent) it = it.parent
         return it === root ? null : it
@@ -1175,8 +1074,7 @@ Item {
         anchors.fill: parent
         z: 10000
 
-        // A press anywhere outside the menu dismisses it.
-        MouseArea {
+                MouseArea {
           anchors.fill: parent
           onPressed: popup.dismiss()
         }
@@ -1186,9 +1084,7 @@ Item {
           focus: popup.shown
           Keys.onEscapePressed: popup.dismiss()
           readonly property real pad: popup.framed ? 0 : 4 * root.dp
-          // Where the holder is in the window, followed every frame while the menu shows: mapToItem
-          // isn't told when a layout or a Flickable moves it.
-          property point at: Qt.point(0, 0)
+                              property point at: Qt.point(0, 0)
           FrameAnimation {
             running: popup.shown
             onTriggered: {
@@ -1200,8 +1096,7 @@ Item {
           readonly property real up: menu.at.y - menu.height
           width: menuColumn.implicitWidth + 2 * menu.pad
           height: menuColumn.implicitHeight + 2 * menu.pad
-          // Right to left, it lines up with the holder's right edge.
-          x: Math.max(0, Math.min(root.rtl ? menu.at.x + popup.holder.width - menu.width : menu.at.x, overlay.width - menu.width))
+                    x: Math.max(0, Math.min(root.rtl ? menu.at.x + popup.holder.width - menu.width : menu.at.x, overlay.width - menu.width))
           y: {
             var above = root.p.position === "above"
             var y = above ? (menu.up >= 0 || menu.down + menu.height > overlay.height ? menu.up : menu.down)
@@ -1211,8 +1106,7 @@ Item {
           color: popup.framed ? "transparent" : (root.widget ? root.widget.ink("background") : "black")
           border.width: popup.framed ? 0 : 2 * root.dp
           border.color: root.widget ? root.widget.ink("accent") : "white"
-          // Presses on the menu stay on it.
-          MouseArea { anchors.fill: parent }
+                    MouseArea { anchors.fill: parent }
 
           Column {
             id: menuColumn
