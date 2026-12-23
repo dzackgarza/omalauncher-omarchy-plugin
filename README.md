@@ -59,7 +59,7 @@ That unloads it from the shell and deletes the clone. Your widgets stay in
 `~/.config/omarchy-widgets` and the board's arrangement in
 `~/.local/state/omarchy-widgets`; delete those too to leave nothing behind.
 
-Elsewhere, as a window of its own at twelve columns, run `bin/omarchy-widgets`
+Elsewhere, as a window of its own at six columns, run `bin/omarchy-widgets`
 from a clone of this repo (it raises a running one instead of starting a
 second), or bind it in `~/.config/hypr/bindings.lua`:
 
@@ -141,7 +141,10 @@ it.
 
 Sources run only while the window is open, and closing it ends the process.
 The arrangement is kept in `~/.local/state/omarchy-widgets/board.json`, with
-the widgets' `persist` state and the record of store installs beside it.
+the widgets' `persist` state and the record of store installs beside it. An
+entry of height 0, such as `"screen 2": { "x": 0, "y": 8, "w": 6, "h": 0 }`,
+is the divider above row 8: the phone's screens, one under the other.
+The bar panel keeps its own arrangements in `board-<columns>.json`.
 
 ## The command
 
@@ -170,8 +173,9 @@ store, so you read it again before you update.
 
 ## How it relates to the phone
 
-The grid is the launcher's: a 69 dp cell and a 6 dp gap, so a tile has the
-proportions it has on the phone, in twelve columns instead of six. A widget's
+The window has the phone's six columns, and a tile holds as much text as it
+does on a phone with small text and display size (`PHONE_CELL`). The bar
+panel uses a 69 dp cell. Both have a 6 dp gap. A widget's
 `screen { }`, full screen on the phone, opens as a card a phone's width.
 
 `owl/` is the Quickshell runtime from omarchy-widgets' `runtimes/quickshell`,

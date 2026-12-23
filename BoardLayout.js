@@ -1,29 +1,13 @@
 .pragma library
 
-// Where each widget sits on the board: pure functions over a map of
-//
-//   { "<file, relative to the widget folder>": { x, y, w, h, hidden? } }
-//
-// in grid cells. Nothing here touches QML, so test/layout.test.mjs runs it
-// under node. Every function returns a new map, or null when the change does
-// not fit: two tiles never overlap, and a tile never leaves the grid.
+var CELL = 69, GAP = 6, PHONE_CELL = 92
 
-// The launcher's grid: cells a 69 dp pitch apart with a 6 dp gap between the
-// tiles, and the board's edges a gap wide as well, so n columns take n cells
-// and one gap more.
-var CELL = 69, GAP = 6
-
-// The width `columns` fill at a cell pitch.
 function widthFor(columns, pitch) { return (columns + GAP / CELL) * pitch }
 
-// The cell pitch at which `columns` fill `width`.
 function pitchFor(width, columns) { return width / (columns + GAP / CELL) }
 
-// How many whole columns `width` has room for at a cell pitch, two at least.
-// A width a rounding short of n columns still has n.
 function columnsFor(width, pitch) { return Math.max(2, Math.floor(width / pitch - GAP / CELL + 0.05)) }
 
-// The column count whose width is nearest `width`: what a dragged edge snaps to.
 function nearestColumns(width, pitch) { return Math.max(2, Math.round(width / pitch - GAP / CELL)) }
 
 function overlaps(a, b) {
@@ -41,19 +25,15 @@ function copy(cells) {
   return out
 }
 
-// Is `cell` clear of every shown tile but `self`? Only files on the board now
-// count: a file that went away leaves its place behind, but not in the way.
 function clear(cells, cell, self, present) {
   for (var k in cells) {
     if (k === self || cells[k].hidden) continue
-    if (present && present.indexOf(k) < 0) continue
+    if (present && cells[k].h > 0 && present.indexOf(k) < 0) continue
     if (overlaps(cell, cells[k])) return false
   }
   return true
 }
 
-// The first free place for a w x h tile, top row first, left to right: the
-// launcher's own rule for a new widget.
 function firstFit(cells, w, h, columns, self, present) {
   w = Math.min(w, columns)
   for (var y = 0; y < 1000; y++)
@@ -64,11 +44,6 @@ function firstFit(cells, w, h, columns, self, present) {
   return null
 }
 
-// Gives every file a place. `files` are the widgets in the folder, in order;
-// `sizes` maps the ones compiled so far to { size: [w, h] }. A file is placed
-// only once its size is known, so the board never saves a guess. A tile that
-// no longer fits the grid -- the board got narrower -- moves to the first
-// free place. Returns { cells, changed }.
 function settle(cells, files, sizes, columns) {
   var out = copy(cells || {}), changed = false
   var placed = files.filter(function (f) { return out[f] && !out[f].hidden && valid(out[f], columns) })
@@ -97,7 +72,6 @@ function move(cells, file, x, y, columns, present) {
   return out
 }
 
-// `min` is the widget's minSize: it never shrinks below what its layout fits.
 function resize(cells, file, w, h, min, columns, present) {
   var c = cells[file]
   if (!c) return null
@@ -108,9 +82,6 @@ function resize(cells, file, w, h, min, columns, present) {
   return out
 }
 
-// The cell an edge drag makes, as on the phone: `edges` is which sides move
-// ({left, top, right, bottom}), `dx` and `dy` how far in cells. The opposite
-// side stays put; the tile keeps the widget's minSize and stays on the grid.
 function edge(c, edges, dx, dy, min, columns) {
   var l = c.x, t = c.y, r = c.x + c.w, b = c.y + c.h
   if (edges.left) l = Math.max(0, Math.min(l + dx, r - min[0]))
@@ -120,7 +91,6 @@ function edge(c, edges, dx, dy, min, columns) {
   return { x: l, y: t, w: r - l, h: b - t }
 }
 
-// `file` at `next`, when that is on the grid and clear of the other tiles.
 function place(cells, file, next, columns, present) {
   if (!cells[file] || !valid(next, columns) || !clear(cells, next, file, present)) return null
   var out = copy(cells)
@@ -135,7 +105,6 @@ function hide(cells, file) {
   return out
 }
 
-// Back on the board at its own size, in the first place it fits.
 function show(cells, file, size, columns, present) {
   var at = firstFit(cells, size[0], size[1], columns, file, present)
   if (!at) return null
@@ -144,7 +113,10 @@ function show(cells, file, size, columns, present) {
   return out
 }
 
-// How many rows the shown tiles take.
+function dividers(cells) {
+  return Object.keys(cells).filter(function (k) { return cells[k].h === 0 }).map(function (k) { return cells[k].y })
+}
+
 function rows(cells, present) {
   var n = 0
   for (var k in cells) {

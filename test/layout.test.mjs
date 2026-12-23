@@ -1,12 +1,9 @@
-// node test/layout.test.mjs -- BoardLayout.js, which is QML's `.pragma
-// library` JavaScript, loaded here as a plain script.
-
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { test } from "node:test"
 
 const source = readFileSync(new URL("../BoardLayout.js", import.meta.url), "utf8").replace(/^\.pragma library\s*/, "")
-const L = new Function(source + "\nreturn { overlaps, valid, settle, move, resize, hide, show, rows, firstFit, edge, place, CELL, GAP, widthFor, pitchFor, columnsFor, nearestColumns }")()
+const L = new Function(source + "\nreturn { overlaps, valid, settle, move, resize, hide, show, rows, firstFit, edge, place, dividers, CELL, GAP, widthFor, pitchFor, columnsFor, nearestColumns }")()
 
 const sizes = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, { size: v }]))
 
@@ -103,7 +100,6 @@ test("columnsFor counts the whole columns a width has room for", () => {
   const pitch = 78.4
   for (let n = 2; n <= 16; n++) {
     assert.equal(L.columnsFor(L.widthFor(n, pitch), pitch), n)
-    // A pixel's rounding short is still n; most of a column short is n - 1.
     assert.equal(L.columnsFor(L.widthFor(n, pitch) - 1, pitch), n)
     if (n > 2) assert.equal(L.columnsFor(L.widthFor(n, pitch) - pitch / 2, pitch), n - 1)
   }
@@ -115,6 +111,16 @@ test("nearestColumns snaps a dragged width to the closest column count", () => {
   assert.equal(L.nearestColumns(L.widthFor(7, pitch) + pitch * 0.4, pitch), 7)
   assert.equal(L.nearestColumns(L.widthFor(7, pitch) + pitch * 0.6, pitch), 8)
   assert.equal(L.nearestColumns(0, pitch), 2)
-  // What it snaps to is a width columnsFor reads back as the same count.
   for (let n = 2; n <= 16; n++) assert.equal(L.columnsFor(L.widthFor(L.nearestColumns(L.widthFor(n, pitch) + 20, pitch), pitch), pitch), n)
+})
+
+test("no tile crosses the divider between two screens", () => {
+  const cells = { "a.owl": { x: 0, y: 0, w: 6, h: 2 }, "screen 2": { x: 0, y: 3, w: 6, h: 0 }, "b.owl": { x: 0, y: 3, w: 6, h: 2 } }
+  const files = ["a.owl", "b.owl", "c.owl"]
+  assert.deepEqual(L.dividers(cells), [3])
+  assert.equal(L.place(cells, "a.owl", { x: 0, y: 0, w: 6, h: 3 }, 6, files)["a.owl"].h, 3)
+  assert.equal(L.move({ ...cells, "b.owl": { x: 0, y: 6, w: 6, h: 2 } }, "a.owl", 0, 2, 6, files), null)
+  const settled = L.settle(cells, files, sizes({ "c.owl": [6, 2] }), 6).cells
+  assert.deepEqual(settled["c.owl"], { x: 0, y: 5, w: 6, h: 2 })
+  assert.deepEqual(settled["screen 2"], cells["screen 2"])
 })
