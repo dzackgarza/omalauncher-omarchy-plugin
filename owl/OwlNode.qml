@@ -631,7 +631,7 @@ Item {
       id: textBox
       readonly property real line: label.font.pixelSize * 1.17
       readonly property bool spanned: Array.isArray(root.p.spans)
-      implicitWidth: label.implicitWidth
+      implicitWidth: Math.ceil(label.implicitWidth + 0.01)
       implicitHeight: Math.max(L.minLines(root.p), label.lineCount) * textBox.line
       Text {
         id: label
