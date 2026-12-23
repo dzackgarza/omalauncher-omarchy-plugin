@@ -342,7 +342,7 @@ Item {
 
   IpcHandler {
     target: root.app.ipcTarget
-    function reload(): string { root.rescan(); return "ok" }
+    function reload(): string { layoutFile.reload(); root.rescan(); return "ok" }
     function arrange(file: string): string { root.arrange(file); return "ok" }
     function share(file: string): string { root.arrange(file); root.share(); return "ok" }
     function screen(file: string): string { var t = root.tileFor(file); if (t) t.owl.openScreen(); return t ? "ok" : "no such widget" }
