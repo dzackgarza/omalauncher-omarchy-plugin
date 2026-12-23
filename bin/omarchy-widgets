@@ -1,36 +1,5 @@
 #!/usr/bin/env bash
 
-# Widgets: OWL widgets on the desktop, and the store they come from.
-#
-#   omarchy-widgets                       open the app (or raise it)
-#   omarchy-widgets toggle                open it, or close it when it is open
-#   omarchy-widgets install <author/name> install a reviewed widget from the store
-#   omarchy-widgets starter               a new board's widgets (once; the app runs it)
-#   omarchy-widgets remove <author/name>  remove one installed from the store
-#   omarchy-widgets packages <file>       install the packages a widget requires
-#   omarchy-widgets new                   create a widget with your agent (or from a template)
-#   omarchy-widgets edit <file>           change a widget with your agent (or in your editor)
-#   omarchy-widgets publish <file>        your agent opens a pull request that adds it to the store
-#   omarchy-widgets check <file>          your agent looks for anything personal in it
-#   omarchy-widgets share <file>          the widget as a link, and a QR code to scan
-#   omarchy-widgets import <link>         add a widget someone shared
-#
-# share --upload puts a widget too big for one QR code on dpaste.com, public,
-# for 7 days, and makes a short link to it, as the launcher does.
-#
-# install, packages and publish show what they will do and ask first; --yes
-# skips that. --sha256=<hex> makes install refuse unless the store still lists
-# that file: the app passes the one it showed, so --yes installs only what was
-# read. A --sha256 that isn't 64 hex digits, an empty one included, is refused. --terminal runs the command in a terminal window of its own:
-# the app uses it for packages, where sudo may ask questions. publish
-# without an agent opens one itself when it has none, for the GitHub sign-in.
-#
-# Widgets live in ~/.config/omarchy-widgets (or $OWL_WIDGETS). A store widget
-# is installed as market-<author>-<name>.owl, the name the phone gives it, and
-# only when its SHA-256 matches the reviewed file the store's index lists.
-#
-# Exit 0 done, 1 failed, 2 usage.
-
 set -euo pipefail
 
 me=omarchy-widgets
@@ -39,21 +8,32 @@ REPO=SimonSchubert/omarchy-widgets
 DIR=${OWL_WIDGETS:-${XDG_CONFIG_HOME:-$HOME/.config}/omarchy-widgets}
 STATE=${XDG_STATE_HOME:-$HOME/.local/state}/omarchy-widgets
 CACHE=${XDG_CACHE_HOME:-$HOME/.cache}/omarchy-widgets
-# The app's QML sits above this script, in the plugin's clone; a link to the
-# script (on PATH, say) still finds it.
 APPDIR=${OMARCHY_WIDGETS_APP:-$(cd -- "$(dirname -- "$(readlink -f -- "$0")")/.." && pwd)}
 INSTALLED=$STATE/installed.json
 
 die() { echo "$me: $*" >&2; exit 1; }
-usage() { sed -n '5,17p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() {
+  cat >&2 <<'EOF'
+  omarchy-widgets                       open the app (or raise it)
+  omarchy-widgets toggle                open it, or close it when it is open
+  omarchy-widgets install <author/name> install a reviewed widget from the store
+  omarchy-widgets starter               a new board's widgets (once; the app runs it)
+  omarchy-widgets remove <author/name>  remove one installed from the store
+  omarchy-widgets packages <file>       install the packages a widget requires
+  omarchy-widgets new                   create a widget with your agent (or from a template)
+  omarchy-widgets edit <file>           change a widget with your agent (or in your editor)
+  omarchy-widgets publish <file>        your agent opens a pull request that adds it to the store
+  omarchy-widgets check <file>          your agent looks for anything personal in it
+  omarchy-widgets share <file>          the widget as a link, and a QR code to scan
+  omarchy-widgets import <link>         add a widget someone shared
+
+EOF
+  exit 2
+}
 tilde() { [[ $1 == "$HOME"* ]] && echo "~${1#"$HOME"}" || echo "$1"; }
 need() { command -v "$1" >/dev/null 2>&1 || die "$1 is not installed${2:+ ($2)}"; }
-# A SHA-256 as the store's index writes it.
 valid_sha() { [[ $1 =~ ^[0-9a-f]{64}$ ]]; }
-# A package name as Arch allows it (makepkg's rule): lowercase letters, digits
-# and @._+-, not starting with - or . -- so it can't be read as an option.
 valid_package() { [[ ${#1} -le 127 && $1 =~ ^[a-z0-9@_+][a-z0-9@._+-]*$ ]]; }
-# Dies unless every argument is a valid package name.
 check_packages() {
   local p
   for p in "$@"; do valid_package "$p" || die "not a package name: $(printf '%q' "$p")"; done
@@ -86,8 +66,6 @@ confirm() {
   [[ $answer == [yY]* ]]
 }
 
-# Runs this same command in a terminal window, and keeps the window until the
-# output has been read.
 in_terminal() {
   in_terminal_cmd "$(printf '%q ' "$0" "$@")"'; echo; read -r -p "Press Enter to close. " _'
 }
@@ -123,24 +101,17 @@ save_records() {
   mv "$tmp" "$INSTALLED"
 }
 
-# What a widget is called in its file, as written.
 title_of() { sed -n 's/^[[:space:]]*widget[[:space:]]*"\([^"]*\)".*/\1/p' "$1" | head -1; }
-# A name as a store folder's: lowercase, with - for everything else.
 slug() { tr 'A-Z' 'a-z' | sed 's/[^a-z0-9]\{1,\}/-/g; s/^-//; s/-$//'; }
-# The widget "<name>" a file declares, as a store folder name.
 widget_name() { title_of "$1" | slug; }
 
 meta_field() { { grep -o "$2:[[:space:]]*\"[^\"]*\"" "$1" || true; } | head -1 | sed 's/.*"\(.*\)"/\1/'; }
 
-# Packages a widget's `requires { pacman: [...] }` lists, as written: check them
-# with check_packages before use.
 requires_of() {
   tr '\n' ' ' <"$1" | grep -o 'requires[[:space:]]*{[^}]*}' | grep -o 'pacman:[[:space:]]*\[[^]]*\]' |
     grep -o '"[^"]*"' | tr -d '"' || true
 }
 
-# Of valid package names, those not installed, one a line. -- keeps them
-# operands.
 missing_packages() {
   (($# == 0)) && return 0
   check_packages "$@"
@@ -149,7 +120,6 @@ missing_packages() {
 }
 
 cmd_open() {
-  # A running app answers its IPC; then this just raises it.
   if quickshell ipc -p "$APPDIR/shell.qml" call app "${1:-open}" >/dev/null 2>&1; then exit 0; fi
   [[ ${1:-open} == close ]] && exit 0
   exec quickshell -n -p "$APPDIR/shell.qml"
@@ -173,7 +143,6 @@ cmd_install() {
   mapfile -t pkgs < <(jq -r '.requires.pacman // [] | if type == "array" then .[] else error("not a list") end | tostring' <<<"$entry") ||
     die "the store lists odd packages for $id"
   check_packages "${pkgs[@]+"${pkgs[@]}"}"
-  # A widget above the runtime's owl level would only show its compile error.
   local needs level
   needs=$(jq -r '.owl // 1' <<<"$entry")
   level=$(sed -n 's/^var LEVEL = \([0-9]*\).*/\1/p' "$APPDIR/owl/Owl.js")
@@ -214,12 +183,6 @@ cmd_install() {
   [[ -z $missing ]] || echo "needs packages: $(echo $missing)  (omarchy-widgets packages $DIR/$file)"
 }
 
-# The widgets a new board starts with, shipped in starter/ (tools/sync-starter
-# copies them from the store) so what runs is this reviewed commit, nothing
-# fetched. They are recorded as store installs, so the store offers their
-# updates with the usual review. Where they sit: the weather and fetch side by
-# side, the koi pond under them. Once only, and only on an empty board:
-# widgets you remove stay removed.
 STARTER_LAYOUT='{
   "market-simonschubert-today.owl": { "x": 0, "y": 0, "w": 3, "h": 3 },
   "market-simonschubert-fetch.owl": { "x": 3, "y": 0, "w": 3, "h": 3 },
@@ -233,8 +196,6 @@ cmd_starter() {
   mkdir -p "$STATE"
   if ! compgen -G "$DIR/*.owl" >/dev/null; then
     need jq
-    # The places first: the board, watching the folder, reads its layout as
-    # soon as the first file lands, and keeps a place for a file not there yet.
     local board f
     for board in board.json board-6.json; do
       [[ -e $STATE/$board ]] || printf '%s\n' "$STARTER_LAYOUT" >"$STATE/$board"
@@ -276,10 +237,6 @@ cmd_packages() {
   sudo pacman -S --needed -- "${missing[@]}"
 }
 
-# Omarchy's default agent, in a terminal of its own in the widgets folder,
-# with a first prompt: how the phone's Create, Edit, Publish and Check work.
-# omarchy-agent --pick offers the choice of agent when none is set.
-# $OMARCHY_WIDGETS_AGENT stands in for omarchy-agent in the tests.
 AGENT=${OMARCHY_WIDGETS_AGENT:-omarchy-agent}
 has_agent() { command -v "$AGENT" >/dev/null 2>&1; }
 agent() {
@@ -288,11 +245,8 @@ agent() {
 }
 LANGUAGE=$APPDIR/owl/LANGUAGE.md
 DEPENDENCIES="Declare every package the file's commands need in requires { pacman: [...] } and install them with pacman -S --needed."
-# The path an agent in the widgets folder knows a file by.
 in_dir() { [[ $1 == "$DIR"/* ]] && echo "${1#"$DIR"/}" || echo "$1"; }
 
-# Your agent on a widget, asking what to change (the phone's Edit); without
-# Omarchy, your editor.
 cmd_edit() {
   (($# == 1)) || usage
   [[ -f $1 ]] || die "no such file: $1"
@@ -314,11 +268,6 @@ board within a second. Ask me what to change."
   exec xdg-open "$1"
 }
 
-# A new widget, as the phone's Create does it: Omarchy's default agent in a
-# terminal, in the widgets folder, asking what to make. omarchy-agent --pick
-# offers the choice of agent when none is set. Without Omarchy, new-widget.owl
-# (or -2, -3, …) from a template, in the editor. The app shows either on the
-# board as soon as the file is there.
 cmd_new() {
   (($# == 0)) || usage
   mkdir -p "$DIR"
@@ -326,8 +275,8 @@ cmd_new() {
     agent "Read $LANGUAGE, the OWL widget language, then ask me what to create: \
 a widget for my Widgets board, as one <name>.owl file in this folder. It shows up on the board as you save \
 it; if it doesn't compile, the error is in .errors/<name>.txt. The board is a desktop app (Quickshell on \
-Omarchy), not the phone: a widget's screen { } opens as a card, and Android-only things (notifications, \
-shaders) don't apply. $DEPENDENCIES"
+Omarchy), not the phone: a widget's screen { } opens as a card, and Android-only things (notifications) \
+don't apply. $DEPENDENCIES"
     echo "Opened your agent in $(tilde "$DIR"): tell it what to create"
     return
   fi
@@ -343,23 +292,14 @@ widget "new widget" {
 }
 EOF
   echo "Created $(tilde "$file")"
-  # Detached, so the app hears back now and not when the editor closes.
   setsid -f "$0" edit "$file" >/dev/null 2>&1 </dev/null
 }
 
-# A whole widget in a link, as the launcher reads it (Share.kt in omarchy-proot):
-# https://simonschubert.github.io/omarchy-widgets/w#owl1.<data>, the data being
-# the file raw-DEFLATEd, in unpadded base64url. After the #, it never reaches a
-# server. One QR code holds 2953 bytes (version 40, error correction L).
 SHARE_LINK=https://simonschubert.github.io/omarchy-widgets/w#
 SHARE_MAX=2953
 SHARE_MAX_BYTES=1572864
 SHARE_DAYS=7
 PASTE=${OMARCHY_WIDGETS_PASTE:-https://dpaste.com}
-# dpaste.com's certificate ends at Let's Encrypt's new root, which the system may
-# not have yet, and the server leaves out the certificate that ties it to the old
-# one. certs/ has that one (named by its hash, as OpenSSL looks it up): for these
-# calls only, next to the system's own, unless curl is told what to trust.
 paste_trust=()
 [[ -n ${CURL_CA_BUNDLE:-}${SSL_CERT_FILE:-}${SSL_CERT_DIR:-} ]] || paste_trust=(--capath "$APPDIR/certs")
 
@@ -370,8 +310,6 @@ share_encode() {
     print "owl1.", encode_base64url($out);' <"$1"
 }
 
-# Reads a link, a fragment or bare owl1. data; stops past SHARE_MAX_BYTES, so
-# a small link can't unpack into a huge file.
 share_decode() {
   perl -MIO::Uncompress::RawInflate -MMIME::Base64=decode_base64url -e '
     my ($s, $max) = @ARGV;
@@ -387,13 +325,10 @@ share_decode() {
     binmode STDOUT; print $out;' "$1" "$SHARE_MAX_BYTES"
 }
 
-# A widget too big for one QR code, which the launcher uploads to dpaste.com:
-# the link ends in #dpaste.<id> instead. Stops past SHARE_MAX_BYTES too.
 share_fetch() {
   need curl
   local tmp code=0 status
   tmp=$(mktemp)
-  # dpaste.com takes one request a second and answers 429 to more; --retry waits and asks again.
   status=$(curl -q "${paste_trust[@]}" -fsS --retry 2 --max-time 20 --max-filesize "$SHARE_MAX_BYTES" \
     -A "omarchy-widgets (+https://github.com/SimonSchubert/omalauncher-omarchy-plugin)" \
     -o "$tmp" -w '%{http_code}' "$PASTE/$1.txt" 2>/dev/null) || code=$?
@@ -409,47 +344,36 @@ share_fetch() {
   rm -f "$tmp"
 }
 
-# Puts a file on dpaste.com, public, for SHARE_DAYS, as the launcher does for a
-# widget too big for one code, and prints its id. Only when asked to (--upload).
 share_upload() {
   need curl
   local out code=0 status url
-  # The answer, then its status on a line of its own. The file goes in as a file, never as an argument.
   out=$(curl -q "${paste_trust[@]}" -sS --proto =http,https --max-time 60 --max-filesize 4096 \
     -A "omarchy-widgets (+https://github.com/SimonSchubert/omalauncher-omarchy-plugin)" \
     --data-urlencode "content@$1" --data "expiry_days=$SHARE_DAYS" \
     -w '\n%{http_code}' "$PASTE/api/v2/" 2>/dev/null) || code=$?
   case $code in
     0) ;;
-    # Never connected (no such host, refused, no TLS): nothing was sent.
     60) die "dpaste.com's certificate isn't trusted on this system, so nothing was uploaded" ;;
     5 | 6 | 7 | 35) die "can't reach dpaste.com" ;;
     *) die "dpaste.com didn't finish its answer: the widget may be on it, public, for $SHARE_DAYS days" ;;
   esac
   status=${out##*$'\n'}
   [[ $status == 201 ]] || die "dpaste.com said $status"
-  # It answers with the new paste's URL: https://dpaste.com/<id>
   url=$(tr -d '[:space:]' <<<"${out%$'\n'*}")
   [[ ${url##*/} =~ ^[A-Za-z0-9]{4,16}$ ]] || die "dpaste.com took the widget, public, for $SHARE_DAYS days, but didn't say where it is"
   echo "${url##*/}"
 }
 
-# Draws $1 as a QR code into --png.
 share_draw() {
-  # Through stdin: an argument shows the whole widget to every local user.
-  # The code holds the whole widget too: readable only by you.
   (umask 077 && rm -f "$png" && printf '%s' "$1" | qrencode -t PNG -l L -s 8 -m 2 -o "$png") && [[ -s $png ]]
 }
 
-# Prints the link, and draws its code into --png, if one code holds it. `-` is
-# a widget on stdin: the app sends what it shares, without its comments.
 cmd_share() {
   (($# == 1)) || usage
   local file=$1 name
   if [[ $file == - ]]; then
     name="the widget"
     file=$(mktemp -p "${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}" omarchy-widgets.XXXXXX)
-    # shellcheck disable=SC2064
     trap "rm -f '$file'" EXIT
     cat >"$file"
   else
@@ -459,8 +383,6 @@ cmd_share() {
   (($(wc -c <"$file") <= SHARE_MAX_BYTES)) || die "$name is over $((SHARE_MAX_BYTES / 1024)) KB, more than a launcher takes"
   local link id
   if ((upload)); then
-    # An upload is public and can't be taken back: a code as long as the one it
-    # gets is drawn first, so one that can't be drawn stops here.
     if [[ -n $png ]]; then
       need qrencode
       share_draw "${SHARE_LINK}dpaste.0000000000000000" || die "couldn't draw a QR code, so nothing was uploaded"
@@ -477,7 +399,6 @@ cmd_share() {
   if [[ -n $png ]] && ((fits)); then
     need qrencode
     if ! share_draw "$link"; then
-      # What is uploaded already is only found by its link.
       ((!upload)) || echo "$link"
       die "qrencode failed"
     fi
@@ -485,7 +406,6 @@ cmd_share() {
   echo "$link"
   if ((!fits)); then
     echo "$me: $name is too big for one QR code. With --upload it goes on dpaste.com, public, for $SHARE_DAYS days, and the code links to it." >&2
-  # In a terminal, the code itself, to scan off the screen.
   elif [[ -z $png && -t 1 ]] && command -v qrencode >/dev/null 2>&1; then
     echo
     printf '%s' "$link" | qrencode -t ANSIUTF8 -l L -m 2
@@ -524,8 +444,6 @@ cmd_import() {
   echo "added $DIR/$file"
 }
 
-# Before sharing: your agent lists what the widget would give away (keys,
-# tokens, places), and changes nothing without asking.
 cmd_check() {
   (($# == 1)) || usage
   [[ -f $1 ]] || die "no such file: $1"
@@ -549,8 +467,6 @@ cmd_publish() {
   case $(basename "$file") in
     market-*) die "$(basename "$file") came from the store; publish your own widgets" ;;
   esac
-  # As the phone's Publish: the agent forks the store and opens the pull
-  # request, or an issue. Without one, the steps below, in a terminal.
   if has_agent; then
     local f title
     f=$(in_dir "$file")
@@ -565,14 +481,11 @@ instead with the same title and the widget's file in a code block, and give me i
     echo "Opened your agent to publish ${title:-$f}"
     return
   fi
-  # gh may ask to sign in: from the app, in a terminal.
   ((yes || terminal)) || [[ -t 0 ]] || in_terminal publish "$file"
   need git
   need gh "https://cli.github.com"
   need curl
 
-  # The exact files that go up, copied once: everything below reads these, so
-  # what you confirm is what is pushed.
   local stage
   stage=$(mktemp -d)
   trap "rm -rf '$stage'" EXIT
@@ -601,7 +514,6 @@ instead with the same title and the widget's file in a code block, and give me i
   slug=$(tr 'A-Z' 'a-z' <<<"$user")
   local dest="widgets/$slug/$name/widget.owl"
 
-  # An update must raise the version over what the store has.
   local current
   current=$(curl -q -fsSL --max-time 20 "https://raw.githubusercontent.com/$REPO/main/$dest" 2>/dev/null |
     grep -o 'version:[[:space:]]*"[^"]*"' | head -1 | sed 's/.*"\(.*\)"/\1/' || true)
@@ -640,8 +552,6 @@ instead with the same title and the widget's file in a code block, and give me i
   fork=$(gh api "repos/$user/omarchy-widgets" --jq 'select(.parent.full_name == "'"$REPO"'") | .full_name' 2>/dev/null || true)
   [[ -n $fork ]] || die "couldn't find your fork $user/omarchy-widgets of $REPO"
 
-  # A new sparse clone of the fork for each publish, removed after: nothing
-  # from an earlier attempt can ride along. (Older versions kept one here.)
   rm -rf "$CACHE/fork"
   local work
   work=$(mktemp -d)
@@ -656,7 +566,6 @@ instead with the same title and the widget's file in a code block, and give me i
   "${git[@]}" checkout -q -B "$branch" upstream/main
 
   mkdir -p "$work/$(dirname "$dest")"
-  # Only the confirmed files: the widget, and the preview if you said yes.
   local files=("$dest")
   cp "$file" "$work/$dest"
   if [[ -f $stage/preview.png ]]; then

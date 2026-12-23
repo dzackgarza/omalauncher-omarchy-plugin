@@ -177,8 +177,11 @@ proportions it has on the phone, in twelve columns instead of six. A widget's
 `owl/` is the Quickshell runtime from omarchy-widgets' `runtimes/quickshell`,
 copied by `tools/sync-runtime`; `owl/VERSION` says from which commit. That
 runtime is held to the reference implementation, and its README lists where
-the desktop differs from Android (shaders draw their fallback, no Android
-notifications).
+the desktop differs from Android (no Android notifications). A `Shader` runs on
+the GPU: `owl/OwlShader.js` translates its AGSL to GLSL and `qsb`, from
+`qt6-shadertools`, compiles it into `~/.cache/owl/shaders`. One that samples an
+image or takes an array uniform draws its fallback, and the widget's errors say
+why. `tools/sync-runtime` does not carry this.
 
 ## Development
 

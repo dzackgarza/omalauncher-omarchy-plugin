@@ -856,8 +856,9 @@ Item {
 
       Component {
     id: shaderC
-    Rectangle {
-      color: root.p.fallback || (root.widget ? root.widget.ink("surface") : "transparent")
+    OwlShader {
+      node: root.node
+      widget: root.widget
     }
   }
 
