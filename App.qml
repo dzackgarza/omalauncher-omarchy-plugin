@@ -17,6 +17,7 @@ Item {
   property Component button: null
   property string ipcTarget: "widgets"
   property string pageFile: ""
+  readonly property int footerHeight: 44
   readonly property Item keyTarget: keys
 
   readonly property string home: Quickshell.env("HOME") || ""

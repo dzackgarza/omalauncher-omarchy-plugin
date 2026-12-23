@@ -642,7 +642,7 @@ Item {
     opacity: root.screenWidget ? 0 : 1
     anchors.bottom: parent.bottom
     width: parent.width
-    height: 44
+    height: root.app.footerHeight
     color: root.ui.bg
 
     Rectangle { width: parent.width; height: 1; color: root.ui.border }

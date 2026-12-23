@@ -1,12 +1,14 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import "BoardLayout.js" as Layout
 
 ShellRoot {
   component Pane: PanelWindow {
+    readonly property int side: Math.round((screen.width / 2 - implicitWidth) / 2)
     anchors { top: true; bottom: true }
-    margins { left: 22; right: 22; top: 22; bottom: 22 }
-    implicitWidth: (screen.width - 68) / 2
+    margins { left: side; right: side; top: 22; bottom: 22 }
+    implicitWidth: Math.floor(Layout.pageWidth(height - app.footerHeight, 6, 10))
     exclusiveZone: 0
     color: app.ui.bg
     WlrLayershell.layer: WlrLayer.Bottom
