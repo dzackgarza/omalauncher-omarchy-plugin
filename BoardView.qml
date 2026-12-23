@@ -50,28 +50,9 @@ Item {
     return row
   }
 
-  Owl.OwlHost {
+  WidgetHost {
     id: host
-    monoFamily: root.ui.font
-    iconFamily: root.ui.font
-    stateDir: root.app.stateDir
-    launcherVersion: root.app.version
-
-    function act(widget, name, args) {
-      var a = args || []
-      function s(i) { return a[i] === undefined || a[i] === null ? "" : String(a[i]) }
-      switch (name) {
-      case "terminal":
-        return Quickshell.execDetached(["bash", "-c",
-          "if command -v omarchy-launch-tui >/dev/null; then exec omarchy-launch-tui --app-id=org.omarchy.widgets bash -c \"$1; exec bash\"; " +
-          "else exec xdg-terminal-exec bash -c \"$1; exec bash\"; fi", "terminal", s(0)])
-      case "launcher":
-        var route = { themes: "theme", drawer: "apps" }[s(0)]
-        if (route) return Quickshell.execDetached(["bash", "-c", "command -v omarchy-menu >/dev/null && exec omarchy-menu summon \"$1\"", "launcher", route])
-        return widget.report("launcher(\"" + s(0) + "\") opens a screen of the Android launcher's that the desktop has no counterpart for")
-      }
-      host.defaultAct(widget, name, a)
-    }
+    app: root.app
   }
 
   function rescan() { scan.running = true }
@@ -81,7 +62,7 @@ Item {
     command: ["bash", "-c", "mkdir -p \"$1\" && cd \"$1\" && find -L . -maxdepth 3 -name '*.owl' -not -path '*/.*' | sed 's|^\\./||' | sort", "scan", root.dir]
     stdout: StdioCollector {
       onStreamFinished: {
-        var next = text.split("\n").filter(function(l) { return l !== "" })
+        var next = text.split("\n").filter(function(l) { return l !== "" && l !== root.app.pageFile })
         if (JSON.stringify(next) !== JSON.stringify(root.files)) root.files = next
         root.scanned = true
         settleLater.restart()

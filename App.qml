@@ -16,6 +16,7 @@ Item {
   property color background: app.ink("background")
   property Component button: null
   property string ipcTarget: "widgets"
+  property string pageFile: ""
   readonly property Item keyTarget: keys
 
   readonly property string home: Quickshell.env("HOME") || ""

@@ -1,0 +1,55 @@
+import QtQuick
+import "owl" as Owl
+import "owl/Owl.js" as OwlJs
+import "BoardLayout.js" as Layout
+
+Rectangle {
+  id: root
+
+  required property var app
+  property bool active: true
+  readonly property int columns: 6
+  readonly property real pitch: Layout.pitchFor(root.width, root.columns)
+  readonly property real dp: root.pitch / Layout.PHONE_CELL
+  readonly property var content: widget.tree ? widget.tree.children : []
+
+  color: widget.tree && widget.tree.background ? OwlJs.hex8(widget.tree.background) : widget.ink("background")
+
+  WidgetHost {
+    id: host
+    app: root.app
+  }
+
+  Owl.OwlWidget {
+    id: widget
+    anchors.fill: parent
+    anchors.margins: (widget.program ? widget.program.padding : 12) * root.dp
+    path: root.app.dir + "/" + root.app.pageFile
+    host: host
+    palette: root.app.palette
+    active: root.active
+    cols: root.columns
+    rows: Math.floor(root.height / root.pitch)
+    dp: root.dp
+    screenWidth: root.width
+    screenHeight: root.height
+  }
+
+  Owl.OwlNode {
+    anchors.fill: widget
+    visible: !widget.error && !!widget.tree
+    widget: widget
+    node: !widget.tree ? null : root.content.length === 1 ? root.content[0] : { kind: "Column", p: { gap: 0 }, h: {}, a: {}, c: root.content }
+  }
+
+  Text {
+    anchors.fill: widget
+    visible: !!widget.error
+    text: widget.error
+    textFormat: Text.PlainText
+    color: widget.ink("red")
+    font.family: root.app.ui.font
+    font.pixelSize: 10 * root.dp
+    wrapMode: Text.Wrap
+  }
+}
