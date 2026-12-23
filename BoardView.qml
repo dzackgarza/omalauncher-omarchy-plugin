@@ -62,7 +62,7 @@ Item {
     command: ["bash", "-c", "mkdir -p \"$1\" && cd \"$1\" && find -L . -maxdepth 3 -name '*.owl' -not -path '*/.*' | sed 's|^\\./||' | sort", "scan", root.dir]
     stdout: StdioCollector {
       onStreamFinished: {
-        var next = text.split("\n").filter(function(l) { return l !== "" && l !== root.app.pageFile })
+        var next = text.split("\n").filter(function(l) { return l !== "" && root.app.shows(l) })
         if (JSON.stringify(next) !== JSON.stringify(root.files)) root.files = next
         root.scanned = true
         settleLater.restart()
@@ -70,7 +70,7 @@ Item {
     }
   }
 
-  readonly property string layoutPath: root.app.stateDir + (root.cellPitch > 0 ? "/board-" + root.columns + ".json" : "/board.json")
+  readonly property string layoutPath: root.app.stateDir + (root.cellPitch > 0 ? "/board-" + root.columns + ".json" : "/" + root.app.layoutName + ".json")
   property bool stateDirMade: false
   property var lastCells: ({})
   onLayoutPathChanged: if (root.stateDirMade && root.width > 0) {

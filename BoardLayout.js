@@ -6,11 +6,6 @@ function widthFor(columns, pitch) { return (columns + GAP / CELL) * pitch }
 
 function pitchFor(width, columns) { return width / (columns + GAP / CELL) }
 
-function pageWidth(height, columns, rows) {
-  var pad = GAP / PHONE_CELL
-  return height / (rows + pad) * (columns + GAP / CELL)
-}
-
 function columnsFor(width, pitch) { return Math.max(2, Math.floor(width / pitch - GAP / CELL + 0.05)) }
 
 function nearestColumns(width, pitch) { return Math.max(2, Math.round(width / pitch - GAP / CELL)) }

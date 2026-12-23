@@ -16,7 +16,8 @@ Item {
   property color background: app.ink("background")
   property Component button: null
   property string ipcTarget: "widgets"
-  property string pageFile: ""
+  property string layoutName: "board"
+  property var shows: function(file) { return true }
   readonly property int footerHeight: 44
   readonly property Item keyTarget: keys
 

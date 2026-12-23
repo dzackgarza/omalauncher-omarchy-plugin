@@ -7,6 +7,7 @@ Rectangle {
   id: root
 
   required property var app
+  required property string file
   property bool active: true
   readonly property int columns: 6
   readonly property real pitch: Layout.pitchFor(root.width, root.columns)
@@ -24,7 +25,7 @@ Rectangle {
     id: widget
     anchors.fill: parent
     anchors.margins: (widget.program ? widget.program.padding : 12) * root.dp
-    path: root.app.dir + "/" + root.app.pageFile
+    path: root.app.dir + "/" + root.file
     host: host
     palette: root.app.palette
     active: root.active
