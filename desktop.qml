@@ -7,6 +7,7 @@ ShellRoot {
 
   readonly property int gap: 22
   readonly property string page: "market-face-simonschubert-control.owl"
+  readonly property string calendar: "calendar.owl"
   readonly property var side: ["70-workstreams.owl", "usage-limits-rings.owl"]
 
   component Pane: PanelWindow {
@@ -23,10 +24,28 @@ ShellRoot {
 
   Pane {
     slot: 0
-    PageView {
+    Item {
+      id: left
       anchors.fill: parent
-      app: main
-      file: shell.page
+
+      PageView {
+        width: left.width
+        height: agenda.y
+        app: main
+        file: shell.page
+      }
+
+      PageView {
+        id: agenda
+        x: 15
+        width: left.width - 30
+        height: Math.round(left.height * 0.48)
+        anchors.bottom: left.bottom
+        anchors.bottomMargin: 8
+        stage: left
+        app: main
+        file: shell.calendar
+      }
     }
   }
 
@@ -35,7 +54,7 @@ ShellRoot {
     App {
       id: main
       anchors.fill: parent
-      shows: function(file) { return file !== shell.page && shell.side.indexOf(file) < 0 }
+      shows: function(file) { return file !== shell.page && file !== shell.calendar && shell.side.indexOf(file) < 0 }
       Component.onCompleted: main.open()
     }
   }
